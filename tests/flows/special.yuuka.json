@@ -1,0 +1,10 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "special-keys flow",
+  "entryNodeName": "Start",
+  "flowNodes": [
+    { "name": "Start", "outputPorts": { "__proto__": "End", "": "End", "constructor": "Start" } },
+    { "name": "End", "outputPorts": {} }
+  ]
+}

@@ -1,0 +1,6 @@
+[
+  { "code": "invalid-shape", "path": "name" },
+  { "code": "invalid-shape", "path": "flowNodes[0].outputPorts[\"Go\"]" },
+  { "code": "invalid-shape", "path": "flowNodes[1].outputPorts" },
+  { "code": "invalid-shape", "path": "flowNodes[2]" }
+]

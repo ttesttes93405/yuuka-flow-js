@@ -1,0 +1,10 @@
+[
+  { "code": "missing-target-node", "path": "flowNodes[0].outputPorts[\"Next\"]" },
+  { "code": "unknown-field", "path": "flowNodes[0][\"color\"]" },
+  { "code": "invalid-node-name", "path": "flowNodes[1].name" },
+  { "code": "duplicate-node-name", "path": "flowNodes[2].name" },
+  { "code": "invalid-shape", "path": "flowNodes[2].outputPorts" },
+  { "code": "missing-entry-node", "path": "entryNodeName" },
+  { "code": "unknown-field", "path": "[\"author\"]" },
+  { "code": "invalid-flow-name", "path": "name" }
+]

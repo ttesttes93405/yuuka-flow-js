@@ -1,0 +1,13 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "ScreenFlow",
+  "entryNodeName": "Today",
+  "flowNodes": [
+    { "name": "Today", "outputPorts": { "Cut": "Cutting", "Dex": "Dex", "Quit": "Exit" } },
+    { "name": "Cutting", "outputPorts": { "Cancel": "Today", "Confirm": "Collecting" } },
+    { "name": "Collecting", "outputPorts": { "Done": "Today", "Error": "Today" } },
+    { "name": "Dex", "outputPorts": { "Back": "Today" } },
+    { "name": "Exit", "outputPorts": {} }
+  ]
+}

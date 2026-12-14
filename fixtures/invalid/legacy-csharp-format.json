@@ -1,0 +1,4 @@
+{
+  "entryNodeName": "A",
+  "flowNodes": [{ "name": "A", "outputPorts": {} }]
+}

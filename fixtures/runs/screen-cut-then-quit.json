@@ -1,0 +1,17 @@
+{
+  "flow": "valid/screen.json",
+  "choices": {
+    "Today": ["Cut", "Dex", "Quit"],
+    "Cutting": ["Cancel"],
+    "Dex": ["Back"]
+  },
+  "expectedPath": [
+    { "from": null, "port": null, "to": "Today" },
+    { "from": "Today", "port": "Cut", "to": "Cutting" },
+    { "from": "Cutting", "port": "Cancel", "to": "Today" },
+    { "from": "Today", "port": "Dex", "to": "Dex" },
+    { "from": "Dex", "port": "Back", "to": "Today" },
+    { "from": "Today", "port": "Quit", "to": "Exit" }
+  ],
+  "expectedEnd": "Exit"
+}

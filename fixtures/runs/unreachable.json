@@ -1,0 +1,9 @@
+{
+  "flow": "valid/unreachable.json",
+  "choices": { "Start": ["Go"] },
+  "expectedPath": [
+    { "from": null, "port": null, "to": "Start" },
+    { "from": "Start", "port": "Go", "to": "End" }
+  ],
+  "expectedEnd": "End"
+}

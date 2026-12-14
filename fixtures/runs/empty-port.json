@@ -1,0 +1,15 @@
+{
+  "flow": "valid/empty-port.json",
+  "choices": {
+    "Start": ["", ""],
+    "Middle": [" ", ""]
+  },
+  "expectedPath": [
+    { "from": null, "port": null, "to": "Start" },
+    { "from": "Start", "port": "", "to": "Middle" },
+    { "from": "Middle", "port": " ", "to": "Start" },
+    { "from": "Start", "port": "", "to": "Middle" },
+    { "from": "Middle", "port": "", "to": "End" }
+  ],
+  "expectedEnd": "End"
+}

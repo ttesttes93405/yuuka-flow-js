@@ -1,0 +1,11 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "EmptyPort",
+  "entryNodeName": "Start",
+  "flowNodes": [
+    { "name": "Start", "outputPorts": { "": "Middle" } },
+    { "name": "Middle", "outputPorts": { "": "End", " ": "Start" } },
+    { "name": "End", "outputPorts": {} }
+  ]
+}

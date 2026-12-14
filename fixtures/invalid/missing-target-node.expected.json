@@ -1,0 +1,4 @@
+[
+  { "code": "missing-target-node", "path": "flowNodes[0].outputPorts[\"__proto__\"]" },
+  { "code": "missing-target-node", "path": "flowNodes[0].outputPorts[\"Go\"]" }
+]

@@ -1,0 +1,4 @@
+{
+  "format": "yuuka-flow", "version": 1, "name": "F", "description": "x", "entryNodeName": "A",
+  "flowNodes": [{ "name": "A", "outputPorts": {} }]
+}

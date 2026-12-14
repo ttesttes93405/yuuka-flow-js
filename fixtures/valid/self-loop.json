@@ -1,0 +1,10 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "SelfLoop",
+  "entryNodeName": "Retry",
+  "flowNodes": [
+    { "name": "Retry", "outputPorts": { "Again": "Retry", "Ok": "Done" } },
+    { "name": "Done", "outputPorts": {} }
+  ]
+}

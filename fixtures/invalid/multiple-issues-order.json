@@ -1,0 +1,12 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "flowNodes": [
+    { "name": "Start", "outputPorts": { "Next": "Nowhere" }, "color": "red" },
+    { "name": " ", "outputPorts": {} },
+    { "name": "Start" }
+  ],
+  "entryNodeName": "Begin",
+  "author": "someone",
+  "name": ""
+}

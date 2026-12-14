@@ -1,0 +1,4 @@
+[
+  { "code": "invalid-shape", "path": "name" },
+  { "code": "invalid-shape", "path": "entryNodeName" }
+]

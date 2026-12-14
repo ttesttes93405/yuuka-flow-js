@@ -1,0 +1,12 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "Unreachable",
+  "entryNodeName": "Start",
+  "flowNodes": [
+    { "name": "Island", "outputPorts": { "Go": "Start" } },
+    { "name": "Start", "outputPorts": { "Go": "End" } },
+    { "name": "End", "outputPorts": {} },
+    { "name": "Orphan", "outputPorts": {} }
+  ]
+}

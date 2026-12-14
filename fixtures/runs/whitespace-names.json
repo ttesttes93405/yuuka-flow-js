@@ -1,0 +1,10 @@
+{
+  "flow": "valid/whitespace-names.json",
+  "choices": { " a": ["go"], "a": ["go"] },
+  "expectedPath": [
+    { "from": null, "port": null, "to": " a" },
+    { "from": " a", "port": "go", "to": "a" },
+    { "from": "a", "port": "go", "to": "A" }
+  ],
+  "expectedEnd": "A"
+}

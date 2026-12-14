@@ -1,0 +1,11 @@
+{
+  "flow": "valid/self-loop.json",
+  "choices": { "Retry": ["Again", "Again", "Ok"] },
+  "expectedPath": [
+    { "from": null, "port": null, "to": "Retry" },
+    { "from": "Retry", "port": "Again", "to": "Retry" },
+    { "from": "Retry", "port": "Again", "to": "Retry" },
+    { "from": "Retry", "port": "Ok", "to": "Done" }
+  ],
+  "expectedEnd": "Done"
+}

@@ -1,0 +1,12 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "DexFlow",
+  "entryNodeName": "List",
+  "flowNodes": [
+    { "name": "List", "outputPorts": { "Select": "Detail", "Close": "Back" } },
+    { "name": "Detail", "outputPorts": { "Return": "List", "Open": "OpenPiece" } },
+    { "name": "Back", "outputPorts": {} },
+    { "name": "OpenPiece", "outputPorts": {} }
+  ]
+}
