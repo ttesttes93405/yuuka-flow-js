@@ -1,6 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { parseFlow, type YuukaFlow } from './format.js'
+import { toVariableName } from './names.js'
+
+export { toVariableName }
 
 export interface CliIO {
   readonly stdout: (line: string) => void
@@ -8,25 +11,6 @@ export interface CliIO {
 }
 
 const USAGE = 'Usage: yuuka-flow gen <file.json>... [--check]'
-
-const RESERVED = new Set(
-  (
-    'break case catch class const continue debugger default delete do else enum export extends false finally for ' +
-    'function if import in instanceof new null return super switch this throw true try typeof var void while with ' +
-    'yield let static implements interface package private protected public await arguments eval undefined'
-  ).split(' '),
-)
-
-/** Converts a flow name to a camelCase variable name, or returns `null` if that is not a valid identifier. */
-export function toVariableName(name: string): string | null {
-  const words = name.split(/[\s_.-]+/).filter(Boolean)
-  if (words.length === 0) return null
-  const [first, ...rest] = words
-  const head = first!.replace(/^[A-Z]+(?=[A-Z][a-z]|\d|$)|^[A-Z]/, (m) => m.toLowerCase())
-  const id = head + rest.map((w) => w[0]!.toUpperCase() + w.slice(1)).join('')
-  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(id) || RESERVED.has(id)) return null
-  return id
-}
 
 /** Serializes a value as a stable TypeScript literal. `__proto__` keys are written as computed keys. */
 function literal(value: unknown, indent: string): string {

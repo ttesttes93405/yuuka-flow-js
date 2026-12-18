@@ -1,5 +1,6 @@
 export { parseFlow, assertFlow, FlowParseError } from './format.js'
 export type { YuukaFlow, FlowNode, FlowIssue, FlowIssueCode, ParseResult } from './format.js'
+export { toVariableName } from './names.js'
 
 export { runFlow, FlowRuntimeError } from './run.js'
 export type { RunOptions, FlowRuntimeErrorCode } from './run.js'
