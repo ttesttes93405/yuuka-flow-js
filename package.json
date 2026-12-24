@@ -2,6 +2,7 @@
   "name": "yuuka-flow",
   "version": "0.1.0",
   "description": "TypeScript runtime for YuukaFlow (Yuuka JSON v1) flows",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "private": true,

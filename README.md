@@ -1,5 +1,7 @@
 # yuuka-flow
 
+English | [繁體中文](README.zh-TW.md)
+
 A small TypeScript runtime for flows written in **Yuuka JSON v1**.
 
 A flow is a set of named nodes. Each node has output ports that point to other nodes. You write one function per node; the function returns a port, and the runtime moves to the node that port points to. A node without ports is a terminal: when it finishes, the flow ends.
@@ -46,7 +48,7 @@ npm install https://github.com/ttesttes93405/yuuka-flow-js
 - Names and port IDs are compared exactly: case matters and spaces are not trimmed (`"Home"` and `"Home "` are two nodes). "Not blank" means at least one character that is not whitespace.
 - A port ID can be any string. `""` is valid (often used for a default exit), and so are blank strings and names like `__proto__` or `constructor`.
 - Every port must point to an existing node. Loops, a node that points to itself, nodes that cannot be reached, a flow without a terminal, and the same port ID on different nodes are all valid.
-- A wrong `format` or `version` is rejected without checking the rest. Otherwise all issues are reported together, in document order.
+- A wrong `format` or `version` is rejected without checking the rest. Otherwise all issues are reported together, in document order. One exception: if the name of any node is missing or is not a string, the parser does not check whether `entryNodeName` and the port targets exist.
 
 ## Usage
 
@@ -58,6 +60,8 @@ npx yuuka-flow gen flows/*.yuuka.json --check  # CI: fails if a generated file i
 ```
 
 The generated file exports the flow `as const`, so TypeScript knows every node name and port.
+
+The variable name comes from the flow name: `ScreenFlow` and `screen flow` both become `screenFlow`. Spaces, `_`, `.` and `-` separate words. The result must be a valid variable name made of English letters, digits, `_` and `$`, and not a reserved word. Otherwise `gen` reports an error, even if the flow itself is valid (for example, a flow named `花`).
 
 ### 2. Implement the nodes and run
 
@@ -76,6 +80,8 @@ const { endNode } = await runFlow(screenFlow, impl, context, {
   onTransition: (t) => console.log(t),   // optional: { flowPath, from, port, to }
 })
 ```
+
+The import path above works with bundlers (`"moduleResolution": "bundler"`). With `"moduleResolution": "nodenext"`, add the extension: `'./flows/screen.yuuka.js'`.
 
 A missing node or a wrong port is a type error. An extra node is a type error only when the object is written directly in the call, as above. If the object is stored in a variable first, TypeScript lets the extra node pass, and `runFlow` rejects at the start with the code `extra-implementation`.
 
@@ -116,7 +122,7 @@ else for (const { code, path, message } of result.issues) console.error(code, pa
 
 ## Fixtures
 
-[`fixtures/`](fixtures/) holds language-neutral test cases (valid flows, invalid flows with expected issues, and scripted runs). They are included in the package, so other implementations of the format can use them for contract tests.
+[`fixtures/`](fixtures/) holds language-neutral test cases (valid flows, invalid flows with expected issues, and scripted runs). They are included in the package, so other implementations of the format can use them for contract tests. Read them as files from `node_modules/yuuka-flow/fixtures/`; they cannot be imported as `yuuka-flow/fixtures/...`.
 
 ## Development
 
@@ -125,3 +131,7 @@ npm install
 npm test        # type check + Vitest
 npm run build   # outputs dist/
 ```
+
+## License
+
+[MIT](LICENSE)

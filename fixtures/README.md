@@ -1,6 +1,6 @@
 # Fixtures
 
-Language-neutral test data for Yuuka JSON v1 (see "Flow format" in the [main README](../README.md#flow-format)). Shared by yuuka-flow-js and the C# parser.
+Language-neutral test data for Yuuka JSON v1 (see "Flow format" in the [main README](../README.md#flow-format)). Shared by yuuka-flow-js and other implementations of the format.
 
 - `valid/<case>.json` — must parse without issues.
 - `invalid/<case>.json` — must be rejected. `invalid/<case>.expected.json` lists the expected issues, in order, as `[{ "code", "path" }]`. Messages are not compared.
