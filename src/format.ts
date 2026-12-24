@@ -1,3 +1,5 @@
+import { describeValue } from './describe.js'
+
 /** Yuuka JSON v1: a language-neutral flow format (flow name, entry node, nodes with named output ports). */
 
 export interface FlowNode {
@@ -79,14 +81,14 @@ export function parseFlow(json: string | unknown): ParseResult {
     return fail({
       code: 'unsupported-format',
       path: 'format',
-      message: `"format" must be "yuuka-flow", got ${hasOwn(doc, 'format') ? JSON.stringify(doc.format) : 'nothing'}`,
+      message: `"format" must be "yuuka-flow", got ${hasOwn(doc, 'format') ? describeValue(doc.format) : 'nothing'}`,
     })
   }
   if (!hasOwn(doc, 'version') || doc.version !== 1) {
     return fail({
       code: 'unsupported-version',
       path: 'version',
-      message: `"version" must be 1, got ${hasOwn(doc, 'version') ? JSON.stringify(doc.version) : 'nothing'}`,
+      message: `"version" must be 1, got ${hasOwn(doc, 'version') ? describeValue(doc.version) : 'nothing'}`,
     })
   }
 
@@ -127,7 +129,10 @@ export function parseFlow(json: string | unknown): ParseResult {
           add('empty-flow', 'flowNodes', 'The flow must have at least one node')
         } else {
           const seen = new Set<string>()
-          rawNodes.forEach((node, i) => checkNode(node, `flowNodes[${i}]`, seen, namesKnown ? names : null, add))
+          // Not forEach: it skips the holes of a sparse array.
+          for (let i = 0; i < rawNodes.length; i++) {
+            checkNode(rawNodes[i], `flowNodes[${i}]`, seen, namesKnown ? names : null, add)
+          }
         }
         break
       default:

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -100,6 +100,41 @@ describe('yuuka-flow gen', () => {
     expect(await runCli(['gen'], io)).toBe(2)
     expect(await runCli(['gen', 'a.json', '--force'], io)).toBe(2)
     expect(await runCli(['gen', 'a.txt'], io)).toBe(1)
+  })
+
+  it.each([['--help'], ['-h'], ['gen', '--help'], ['gen', '-h'], ['gen', 'a.json', '--help']])('prints usage for %s %s %s', async (...args) => {
+    expect(await runCli(args, io)).toBe(0)
+    expect([...out, ...err]).toEqual([expect.stringMatching(/^Usage: yuuka-flow gen/)])
+  })
+
+  it('treats any argument starting with "-" as an option', async () => {
+    expect(await runCli(['gen', 'a.json', '-f'], io)).toBe(2)
+    expect(err[0]).toContain('Unknown option -f')
+  })
+
+  it('reports write failures per file and still writes the others', async () => {
+    const files = ['a', 'b', 'c'].map((n) => join(dir, `${n}.json`))
+    for (const file of files) await copyFile(join(flowsDir, 'dex.yuuka.json'), file)
+    await mkdir(join(dir, 'b.ts')) // cannot be written
+    expect(await runCli(['gen', ...files], io)).toBe(1)
+    expect(out).toEqual([`Wrote ${join(dir, 'a.ts')}`, `Wrote ${join(dir, 'c.ts')}`])
+    expect(err).toEqual([expect.stringContaining(`${join(dir, 'b.ts')}: EISDIR`)])
+    expect(existsSync(join(dir, 'c.ts'))).toBe(true)
+  })
+
+  it('--check reports the reason when a file exists but cannot be read', async () => {
+    const src = join(dir, 'a.json')
+    await copyFile(join(flowsDir, 'dex.yuuka.json'), src)
+    await mkdir(join(dir, 'a.ts'))
+    expect(await runCli(['gen', src, '--check'], io)).toBe(1)
+    expect(err).toEqual([expect.stringContaining(`${join(dir, 'a.ts')}: EISDIR`)])
+  })
+
+  it('accepts a UTF-8 byte order mark', async () => {
+    const src = join(dir, 'dex.yuuka.json')
+    await writeFile(src, '\uFEFF' + (await readFile(join(flowsDir, 'dex.yuuka.json'), 'utf8')))
+    expect(await runCli(['gen', src], io)).toBe(0)
+    expect(await readFile(join(dir, 'dex.yuuka.ts'), 'utf8')).toBe(await readFile(join(flowsDir, 'dex.yuuka.ts'), 'utf8'))
   })
 
   it.runIf(existsSync(join(import.meta.dirname, '..', 'dist', 'bin.js')))('built binary runs', () => {

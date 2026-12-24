@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { FlowRuntimeError, runFlow, type StepInfo, type Transition, type YuukaFlow } from 'yuuka-flow'
+import { FlowRuntimeError, runFlow, subflow, waitFor, type StepInfo, type Transition, type YuukaFlow } from 'yuuka-flow'
 import { screenFlow } from './flows/screen.yuuka.js'
 
 const linear = {
@@ -207,7 +207,205 @@ describe('runFlow', () => {
     })
   })
 
+  describe('values that cannot be printed', () => {
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    const noString = Object.create(null)
+
+    it.each([['a BigInt', 1n], ['a circular object', circular], ['an object without toString', noString], ['a symbol', Symbol('s')]])(
+      'returning %s is still an unknown-port error',
+      async (_, value) => {
+        const impl = { A: () => value, B: () => 'Next', C: () => {} } as unknown as Record<string, () => string>
+        const error = await runFlow(linear as YuukaFlow, impl, null).catch((e) => e)
+        expect(error).toBeInstanceOf(FlowRuntimeError)
+        expect(error.code).toBe('unknown-port')
+        expect(error.node).toBe('A')
+      },
+    )
+
+    it.each([
+      ['an object without toString', noString],
+      ['a circular object without toString', Object.assign(Object.create(null), { circular })],
+      ['an error whose toString throws', { toString: () => { throw new Error('no') } }],
+      ['a symbol', Symbol('s')],
+      ['undefined', undefined],
+    ])('throwing %s is still a node-failed error with the cause', async (_, value) => {
+      const fails = () => {
+        throw value
+      }
+      const error = await runFlow(linear, { A: fails, B: () => 'Next', C: () => {} }, null).catch((e) => e)
+      expect(error).toBeInstanceOf(FlowRuntimeError)
+      expect(error.code).toBe('node-failed')
+      expect(error.cause).toBe(value)
+    })
+  })
+
+  describe('loops that never wait', () => {
+    const spin = {
+      format: 'yuuka-flow',
+      version: 1,
+      name: 'Spin',
+      entryNodeName: 'Load',
+      flowNodes: [
+        { name: 'Load', outputPorts: { Error: 'Retry' } },
+        { name: 'Retry', outputPorts: { Again: 'Load' } },
+      ],
+    } as const satisfies YuukaFlow
+    /** Runs until a timer aborts. `visit` throws after `limit` visits, so a blocked event loop fails the test instead of hanging it. */
+    const stopByTimer = async (start: (visit: () => void, signal: AbortSignal) => Promise<unknown>, limit: number) => {
+      const controller = new AbortController()
+      const reason = new Error('stopped by the timer')
+      setTimeout(() => controller.abort(reason), 10)
+      let visits = 0
+      const visit = () => {
+        if (++visits > limit) throw new Error('the event loop never ran')
+      }
+      await expect(start(visit, controller.signal)).rejects.toBe(reason)
+    }
+
+    it('can be stopped when the nodes return synchronously', () =>
+      stopByTimer(
+        (visit, signal) => runFlow(spin, { Load: () => (visit(), 'Error'), Retry: () => 'Again' }, null, { signal }),
+        500_000,
+      ))
+
+    it('can be stopped when the nodes only wait for microtasks', () =>
+      stopByTimer(
+        (visit, signal) =>
+          runFlow(
+            spin,
+            { Load: async () => (await null, visit(), 'Error' as const), Retry: async () => 'Again' as const },
+            null,
+            { signal },
+          ),
+        500_000,
+      ))
+
+    it('can be stopped when every node is slow but synchronous', () =>
+      stopByTimer(
+        (visit, signal) =>
+          runFlow(
+            spin,
+            {
+              Load: () => {
+                visit()
+                for (const end = performance.now() + 50; performance.now() < end; );
+                return 'Error'
+              },
+              Retry: () => 'Again',
+            },
+            null,
+            { signal },
+          ),
+        40,
+      ))
+
+    it('can be stopped when the loop goes through, or is inside, a subflow', async () => {
+      const child = {
+        ...spin,
+        name: 'Child',
+        entryNodeName: 'In',
+        flowNodes: [
+          { name: 'In', outputPorts: { Out: 'Error' } },
+          { name: 'Error', outputPorts: {} },
+        ],
+      } as const satisfies YuukaFlow
+      await stopByTimer(
+        (visit, signal) =>
+          runFlow(
+            spin,
+            { Load: subflow(child, { In: () => (visit(), 'Out'), Error: () => {} }), Retry: () => 'Again' },
+            null,
+            { signal },
+          ),
+        500_000,
+      )
+      const parent: YuukaFlow = { ...spin, flowNodes: [{ name: 'Load', outputPorts: {} }] }
+      await stopByTimer(
+        (visit, signal) =>
+          runFlow(
+            parent,
+            { Load: subflow(spin as YuukaFlow, { Load: () => (visit(), 'Error'), Retry: () => 'Again' }) },
+            null,
+            { signal },
+          ),
+        500_000,
+      )
+    })
+
+    it('does not run the event loop between the nodes of a short run', async () => {
+      const flowNodes = Array.from({ length: 900 }, (_, i) => ({
+        name: `N${i}`,
+        outputPorts: (i < 899 ? { Next: `N${i + 1}` } : {}) as Record<string, string>,
+      }))
+      let ranAfter = -1
+      let visits = 0
+      setImmediate(() => (ranAfter = visits))
+      const impl = Object.fromEntries(flowNodes.map((n) => [n.name, () => (visits++, 'Next')]))
+      await runFlow({ format: 'yuuka-flow', version: 1, name: 'Long', entryNodeName: 'N0', flowNodes }, impl, null)
+      expect(visits).toBe(900)
+      expect(ranAfter).toBe(-1)
+    })
+
+    it('never pauses between nodes when the nodes really wait, however long the run is', async () => {
+      let gap: ReturnType<typeof setImmediate> | undefined
+      let missed = 0
+      let visits = 0
+      const wait = async () => {
+        clearImmediate(gap)
+        await new Promise((r) => setTimeout(r, visits++ % 500 === 0 ? 600 : 0))
+        gap = setImmediate(() => missed++) // runs only if the event loop runs before the next node starts
+      }
+      const controller = new AbortController()
+      const reason = new Error('done')
+      const run = runFlow(
+        spin,
+        {
+          Load: async () => (await wait(), 'Error' as const),
+          Retry: async () => {
+            await wait()
+            if (visits >= 1500) {
+              clearImmediate(gap)
+              controller.abort(reason)
+            }
+            return 'Again' as const
+          },
+        },
+        null,
+        { signal: controller.signal },
+      )
+      await expect(run).rejects.toBe(reason)
+      expect(missed).toBe(0)
+    }, 20_000)
+  })
+
   describe('cancellation', () => {
+    it('finishes synchronous cleanup before the caller sees the rejection', async () => {
+      const log: string[] = []
+      const controller = new AbortController()
+      const run = runFlow(
+        linear,
+        {
+          A: async (_, { signal }) => {
+            signal.addEventListener('abort', () => log.push('listener'))
+            try {
+              return await waitFor(signal, { Next: () => {} })
+            } finally {
+              log.push('finally')
+            }
+          },
+          B: () => 'Next',
+          C: () => {},
+        },
+        null,
+        { signal: controller.signal },
+      )
+      controller.abort()
+      log.push('abort() returned')
+      await run.catch(() => log.push('rejected'))
+      expect(log).toEqual(['listener', 'abort() returned', 'finally', 'rejected'])
+    })
+
     it('rejects immediately when the signal is already aborted', async () => {
       const controller = new AbortController()
       controller.abort()

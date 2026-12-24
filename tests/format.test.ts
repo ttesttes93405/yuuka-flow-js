@@ -73,6 +73,45 @@ describe('parseFlow', () => {
     const result = parseFlow('"just a string"')
     expect(result).toMatchObject({ ok: false, issues: [{ code: 'invalid-shape', path: '' }] })
   })
+
+  it('rejects holes in a sparse node list', () => {
+    const [a, b] = base().flowNodes
+    for (const [flowNodes, hole] of [[[,], 0], [[a, , b], 1], [[a, b, ,], 2]] as const) {
+      const result = parseFlow({ ...base(), flowNodes })
+      expect(result).toMatchObject({ ok: false, issues: [{ code: 'invalid-shape', path: `flowNodes[${hole}]` }] })
+    }
+  })
+
+  describe('reports a wrong "format" or "version" whatever the value is', () => {
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    const values: [string, unknown][] = [
+      ['a BigInt', 1n],
+      ['a circular object', circular],
+      ['an object that throws in toJSON', { toJSON: () => { throw new Error('no') } }],
+      ['a symbol', Symbol('s')],
+      ['undefined', undefined],
+    ]
+    it.each(values)('%s', (_, value) => {
+      expect(parseFlow({ ...base(), format: value })).toMatchObject({ ok: false, issues: [{ code: 'unsupported-format' }] })
+      expect(parseFlow({ ...base(), version: value })).toMatchObject({ ok: false, issues: [{ code: 'unsupported-version' }] })
+    })
+
+    it('very deep JSON text', () => {
+      const deep = '['.repeat(200_000) + ']'.repeat(200_000)
+      expect(parseFlow(`{"format":${deep}}`)).toMatchObject({ ok: false, issues: [{ code: 'unsupported-format' }] })
+      expect(parseFlow(`{"format":"yuuka-flow","version":${deep}}`)).toMatchObject({
+        ok: false,
+        issues: [{ code: 'unsupported-version' }],
+      })
+    })
+
+    it('shortens long values', () => {
+      const result = parseFlow({ ...base(), format: 'x'.repeat(100_000) })
+      if (result.ok) throw new Error('expected issues')
+      expect(result.issues[0]!.message.length).toBeLessThan(300)
+    })
+  })
 })
 
 describe('assertFlow', () => {

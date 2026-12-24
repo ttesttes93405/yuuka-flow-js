@@ -2,7 +2,7 @@
  * Type-level tests. The `@ts-expect-error` lines are verified by `tsc --noEmit` (part of `npm test`);
  * vitest only executes the runtime parts.
  */
-import { describe, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   defineImplementations,
   on,
@@ -13,6 +13,7 @@ import {
   type Implementations,
   type NodeName,
   type PortOf,
+  type Source,
   type StepInfo,
   type TerminalOf,
   type YuukaFlow,
@@ -99,6 +100,17 @@ describe('defineImplementations', () => {
       // @ts-expect-error Settings is not a node
       Settings: () => 'Back',
     })
+  })
+
+  it('does not reject an extra node in an object that was stored in a variable first (runFlow does)', () => {
+    const stored = {
+      Today: () => 'Cut' as const,
+      Cutting: () => 'Cancel' as const,
+      Collecting: () => 'Done' as const,
+      Dex: () => 'Back' as const,
+      Settings: () => {},
+    }
+    expect(() => defineImplementations<null>()(screenFlow, stored)).not.toThrow()
   })
 
   it('rejects an unknown or misspelled port', () => {
@@ -245,6 +257,11 @@ describe('subflow', () => {
 })
 
 describe('waitFor', () => {
+  it('accepts sources with one, two or three parameters', () => {
+    const sources: Source[] = [(_s) => {}, (_s, fire) => fire(), (_s, _fire, fail) => fail(new Error())]
+    expect(sources).toHaveLength(3)
+  })
+
   it('resolves to the union of source keys', () => {
     const signal = new AbortController().signal
     const wait = () => waitFor(signal, { A: on(button, 'x'), B: on(button, 'y'), '': on(button, 'z') })

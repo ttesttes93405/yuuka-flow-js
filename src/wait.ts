@@ -1,12 +1,14 @@
 /**
- * An event source for {@link waitFor}. Call `fire` when the event happens;
- * remove every listener when `signal` aborts.
+ * An event source for {@link waitFor}. Call `fire` when the event happens, or `fail` when
+ * something goes wrong and waiting makes no sense any more; remove every listener when `signal` aborts.
+ * A source that throws, or that is async and rejects, fails as well.
  */
-export type Source = (signal: AbortSignal, fire: () => void) => void
+export type Source = (signal: AbortSignal, fire: () => void, fail: (error: unknown) => void) => void
 
 /**
  * Waits until one of `sources` fires and resolves with its key (the port).
- * Rejects with `signal.reason` if `signal` aborts first. All listeners are removed either way.
+ * Rejects with `signal.reason` if `signal` aborts first, or with the error if a source fails first.
+ * All listeners are removed in every case.
  *
  * Note: write a `__proto__` port as a computed key (`{ ['__proto__']: ... }`),
  * otherwise the object literal sets the prototype instead.
@@ -31,6 +33,11 @@ export function waitFor<P extends string>(signal: AbortSignal, sources: Record<P
       reject(signal.reason)
     }
     signal.addEventListener('abort', onAbort, { once: true })
+    const fail = (error: unknown) => {
+      if (settled) return
+      settle(error)
+      reject(error)
+    }
 
     for (const port of Object.keys(sources) as P[]) {
       if (settled) break
@@ -42,12 +49,11 @@ export function waitFor<P extends string>(signal: AbortSignal, sources: Record<P
         resolve(port)
       }
       try {
-        sources[port](controller.signal, fire)
+        const returned: unknown = sources[port](controller.signal, fire, fail)
+        // An async function is a valid Source for TypeScript, so its rejection must not get lost.
+        if (returned instanceof Promise) returned.catch(fail)
       } catch (error) {
-        if (!settled) {
-          settle(error)
-          reject(error)
-        }
+        fail(error)
       }
     }
   })
@@ -56,13 +62,26 @@ export function waitFor<P extends string>(signal: AbortSignal, sources: Record<P
 /**
  * A {@link Source} that fires on `target`'s `type` event.
  * When `guard` returns `false` the event is ignored and waiting continues.
+ * When `guard` throws, the wait fails with that error.
  */
-export function on(target: EventTarget, type: string, guard?: (event: Event) => boolean): Source {
-  return (signal, fire) => {
+export function on(
+  target: EventTarget,
+  type: string,
+  guard?: (event: Event) => boolean,
+): (signal: AbortSignal, fire: () => void, fail?: (error: unknown) => void) => void {
+  return (signal, fire, fail) => {
     target.addEventListener(
       type,
       (event) => {
-        if (!guard || guard(event)) fire()
+        let accepted: boolean
+        try {
+          accepted = !guard || guard(event)
+        } catch (error) {
+          if (!fail) throw error // called by hand with only two arguments
+          fail(error)
+          return
+        }
+        if (accepted) fire()
       },
       { signal },
     )

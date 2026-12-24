@@ -32,13 +32,29 @@ npm install https://github.com/ttesttes93405/yuuka-flow-js
 }
 ```
 
+| Field | Type | Rule |
+|---|---|---|
+| `format` | string | Must be `"yuuka-flow"` |
+| `version` | number | Must be `1` |
+| `name` | string | Flow name, not blank |
+| `entryNodeName` | string | The `name` of a node in `flowNodes` |
+| `flowNodes` | array | At least one node. The order is kept, but does not change how the flow runs |
+| `flowNodes[].name` | string | Not blank, and unique in the flow |
+| `flowNodes[].outputPorts` | object | Port ID → name of the target node. `{}` makes the node a terminal |
+
+- All fields are required. An unknown field, at any level, is an error: a new field needs a new `version`.
+- Names and port IDs are compared exactly: case matters and spaces are not trimmed (`"Home"` and `"Home "` are two nodes). "Not blank" means at least one character that is not whitespace.
+- A port ID can be any string. `""` is valid (often used for a default exit), and so are blank strings and names like `__proto__` or `constructor`.
+- Every port must point to an existing node. Loops, a node that points to itself, nodes that cannot be reached, a flow without a terminal, and the same port ID on different nodes are all valid.
+- A wrong `format` or `version` is rejected without checking the rest. Otherwise all issues are reported together, in document order.
+
 ## Usage
 
 ### 1. Generate a typed module
 
 ```sh
-npx yuuka-flow gen flows/screen.yuuka.json   # writes flows/screen.yuuka.ts
-npx yuuka-flow gen flows/*.json --check      # CI: fails if a generated file is out of date
+npx yuuka-flow gen flows/screen.yuuka.json     # writes flows/screen.yuuka.ts
+npx yuuka-flow gen flows/*.yuuka.json --check  # CI: fails if a generated file is missing or out of date
 ```
 
 The generated file exports the flow `as const`, so TypeScript knows every node name and port.
@@ -61,12 +77,30 @@ const { endNode } = await runFlow(screenFlow, impl, context, {
 })
 ```
 
-A missing node, an extra node or a wrong port is a type error.
+A missing node or a wrong port is a type error. An extra node is a type error only when the object is written directly in the call, as above. If the object is stored in a variable first, TypeScript lets the extra node pass, and `runFlow` rejects at the start with the code `extra-implementation`.
+
+An `async` function that returns only one port needs `as const`, because TypeScript widens the string otherwise:
+
+```ts
+Save: async (ctx) => {
+  await ctx.save()
+  return 'Done' as const
+},
+```
 
 - **`step.signal`** is aborted as soon as the node finishes, so listeners are cleaned up automatically.
-- **`waitFor(signal, sources)`** resolves with the key of the first source that fires.
-- **`on(target, type, guard?)`** creates a source from any `EventTarget` event.
+- **`waitFor(signal, sources)`** resolves with the key of the first source that fires. A source is a function `(signal, fire, fail) => void`: call `fire()` when the event happens, or `fail(error)` to reject the wait, which fails the node.
+- **`on(target, type, guard?)`** creates a source from any `EventTarget` event. If `guard` returns `false`, the event is ignored. If it throws, the wait rejects with that error.
 - **`subflow(childFlow, childImpl)`** runs another flow as a node. The child's end node becomes the port returned by the parent node.
+
+### Stopping a flow
+
+When `options.signal` aborts, `runFlow` rejects with `signal.reason` right away. It does **not** wait for the current node to finish, so clean up synchronously, without `await`:
+
+- A listener on `step.signal` runs during `controller.abort()`. This is the safest place.
+- Code in `finally` runs a little later. If you start the flow again, first wait until the old `runFlow` has rejected. If the `finally` block itself uses `await` before it cleans up, the new run can start first, and the old cleanup then changes the new screen.
+
+If a loop never waits for anything, `runFlow` lets the event loop run from time to time (after 1000 steps, or about half a second), so the signal can still stop it. Events that arrive during such a short pause are not seen by any node. Flows that wait for events or timers are not paused.
 
 ### Validate a flow at runtime
 

@@ -10,6 +10,8 @@ export interface CliIO {
   readonly stderr: (line: string) => void
 }
 
+const isHelp = (arg: string | undefined) => arg === '--help' || arg === '-h'
+
 const USAGE = 'Usage: yuuka-flow gen <file.json>... [--check]'
 
 /** Serializes a value as a stable TypeScript literal. `__proto__` keys are written as computed keys. */
@@ -50,11 +52,15 @@ export async function runCli(args: readonly string[], io: CliIO): Promise<number
   const [command, ...rest] = args
   if (command !== 'gen') {
     io.stderr(USAGE)
-    return command === '--help' || command === '-h' ? 0 : 2
+    return isHelp(command) ? 0 : 2
+  }
+  if (rest.some(isHelp)) {
+    io.stderr(USAGE)
+    return 0
   }
   const check = rest.includes('--check')
   const files = rest.filter((a) => a !== '--check')
-  const unknownFlag = files.find((f) => f.startsWith('--'))
+  const unknownFlag = files.find((f) => f.startsWith('-'))
   if (unknownFlag || files.length === 0) {
     io.stderr(unknownFlag ? `Unknown option ${unknownFlag}\n${USAGE}` : USAGE)
     return 2
@@ -71,7 +77,7 @@ export async function runCli(args: readonly string[], io: CliIO): Promise<number
     }
     let text: string
     try {
-      text = await readFile(file, 'utf8')
+      text = (await readFile(file, 'utf8')).replace(/^\uFEFF/, '') // some editors write a byte order mark
     } catch (e) {
       io.stderr(`${file}: ${(e as Error).message}`)
       failed = true
@@ -97,18 +103,26 @@ export async function runCli(args: readonly string[], io: CliIO): Promise<number
   }
   if (failed) return 1
 
-  let outdated = false
   for (const { out, content } of outputs) {
-    if (check) {
-      const existing = await readFile(out, 'utf8').catch(() => null)
-      if (existing !== content) {
-        io.stderr(`${out}: ${existing === null ? 'missing' : 'out of date'} (run yuuka-flow gen)`)
-        outdated = true
+    try {
+      if (check) {
+        const existing = await readFile(out, 'utf8').catch((e: NodeJS.ErrnoException) => {
+          if (e.code === 'ENOENT') return null
+          throw e
+        })
+        if (existing !== content) {
+          io.stderr(`${out}: ${existing === null ? 'missing' : 'out of date'} (run yuuka-flow gen)`)
+          failed = true
+        }
+      } else {
+        await writeFile(out, content)
+        io.stdout(`Wrote ${out}`)
       }
-    } else {
-      await writeFile(out, content)
-      io.stdout(`Wrote ${out}`)
+    } catch (e) {
+      // Report it and go on, so one bad file does not hide the state of the others.
+      io.stderr(`${out}: ${(e as Error).message}`)
+      failed = true
     }
   }
-  return outdated ? 1 : 0
+  return failed ? 1 : 0
 }

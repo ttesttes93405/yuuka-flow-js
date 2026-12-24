@@ -1,3 +1,5 @@
+import { Breather } from './breather.js'
+import { describeError, describeValue } from './describe.js'
 import type { FlowNode, YuukaFlow } from './format.js'
 import type { FlowResult, Implementations, StepInfo, Transition } from './types.js'
 
@@ -99,30 +101,40 @@ export async function execute(
   let port: string | null = null
   let current = flow.entryNodeName
 
-  for (;;) {
-    const node = nodes.get(current)
-    if (!node) throw new Error(`${where(current)}: node does not exist (was the flow validated with parseFlow?)`)
+  const breather = new Breather(nodes.size)
+  try {
+    for (;;) {
+      const node = nodes.get(current)
+      if (!node) throw new Error(`${where(current)}: node does not exist (was the flow validated with parseFlow?)`)
 
-    emit?.({ flowPath, from, port, to: current })
-    signal?.throwIfAborted()
+      emit?.({ flowPath, from, port, to: current })
+      signal?.throwIfAborted()
 
-    const result = await runNode(implementations[current]!, context, flow.name, current, signal, internal, where)
-    signal?.throwIfAborted()
+      const result = await runNode(implementations[current]!, context, flow.name, current, signal, internal, where)
+      signal?.throwIfAborted()
 
-    const ports = Object.keys(node.outputPorts)
-    if (ports.length === 0) return current
+      const ports = Object.keys(node.outputPorts)
+      if (ports.length === 0) return current
 
-    if (typeof result !== 'string' || !Object.hasOwn(node.outputPorts, result)) {
-      throw new FlowRuntimeError(
-        'unknown-port',
-        `${where(current)}: returned ${result === undefined ? 'undefined' : JSON.stringify(result)}, ` +
-          `which is not a port. Available ports: ${ports.map((p) => JSON.stringify(p)).join(', ')}`,
-        { flowPath, node: current },
-      )
+      if (typeof result !== 'string' || !Object.hasOwn(node.outputPorts, result)) {
+        throw new FlowRuntimeError(
+          'unknown-port',
+          `${where(current)}: returned ${describeValue(result)}, ` +
+            `which is not a port. Available ports: ${ports.map((p) => JSON.stringify(p)).join(', ')}`,
+          { flowPath, node: current },
+        )
+      }
+      from = current
+      port = result
+      current = node.outputPorts[result]!
+
+      if (breather.stepNeedsPause()) {
+        await breather.pause(signal)
+        signal?.throwIfAborted()
+      }
     }
-    from = current
-    port = result
-    current = node.outputPorts[result]!
+  } finally {
+    breather.stop()
   }
 }
 
@@ -154,7 +166,7 @@ async function runNode(
     return await Promise.race([(async () => impl(context, step))(), stopped])
   } catch (error) {
     if (outer?.aborted) throw outer.reason
-    throw new FlowRuntimeError('node-failed', `${where(nodeName)}: implementation failed: ${String(error)}`, {
+    throw new FlowRuntimeError('node-failed', `${where(nodeName)}: implementation failed: ${describeError(error)}`, {
       flowPath: internal.flowPath,
       node: nodeName,
       cause: error,
