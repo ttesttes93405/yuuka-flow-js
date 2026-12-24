@@ -1,7 +1,7 @@
 {
   "format": "yuuka-flow",
   "version": 1,
-  "name": "SingleTerminal",
+  "name": "Minimal",
   "entryNodeName": "Only",
   "flowNodes": [{ "name": "Only", "outputPorts": {} }]
 }

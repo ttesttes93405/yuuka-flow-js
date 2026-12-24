@@ -1,0 +1,13 @@
+{
+  "flow": "valid/shared-port-names.json",
+  "choices": { "Step1": ["Next", "Next"], "Step2": ["Back", "Next"], "Step3": ["Next"] },
+  "expectedPath": [
+    { "from": null, "port": null, "to": "Step1" },
+    { "from": "Step1", "port": "Next", "to": "Step2" },
+    { "from": "Step2", "port": "Back", "to": "Step1" },
+    { "from": "Step1", "port": "Next", "to": "Step2" },
+    { "from": "Step2", "port": "Next", "to": "Step3" },
+    { "from": "Step3", "port": "Next", "to": "Done" }
+  ],
+  "expectedEnd": "Done"
+}

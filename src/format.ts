@@ -1,4 +1,4 @@
-/** Yuuka JSON v1: the format shared by flow-editor, yuuka-flow-js and the C# runtime. */
+/** Yuuka JSON v1: a language-neutral flow format (flow name, entry node, nodes with named output ports). */
 
 export interface FlowNode {
   readonly name: string

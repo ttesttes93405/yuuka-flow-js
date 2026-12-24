@@ -1,5 +1,5 @@
 {
-  "flow": "valid/single-terminal.json",
+  "flow": "valid/minimal.json",
   "choices": {},
   "expectedPath": [{ "from": null, "port": null, "to": "Only" }],
   "expectedEnd": "Only"

@@ -4,7 +4,7 @@
   "name": "SpecialKeys",
   "entryNodeName": "constructor",
   "flowNodes": [
-    { "name": "constructor", "outputPorts": { "__proto__": "toString", "hasOwnProperty": "End" } },
+    { "name": "constructor", "outputPorts": { "__proto__": "toString", "toString": "End" } },
     { "name": "toString", "outputPorts": { "constructor": "constructor", "valueOf": "End" } },
     { "name": "End", "outputPorts": {} }
   ]

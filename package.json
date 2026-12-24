@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "TypeScript runtime for YuukaFlow (Yuuka JSON v1) flows",
   "type": "module",
+  "sideEffects": false,
   "private": true,
   "engines": {
     "node": ">=20"
@@ -19,7 +20,8 @@
     "yuuka-flow": "./dist/bin.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "fixtures"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

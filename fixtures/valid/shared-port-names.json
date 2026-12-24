@@ -1,0 +1,12 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "SharedPortNames",
+  "entryNodeName": "Step1",
+  "flowNodes": [
+    { "name": "Step1", "outputPorts": { "Next": "Step2" } },
+    { "name": "Step2", "outputPorts": { "Next": "Step3", "Back": "Step1" } },
+    { "name": "Step3", "outputPorts": { "Next": "Done", "Back": "Step2" } },
+    { "name": "Done", "outputPorts": {} }
+  ]
+}

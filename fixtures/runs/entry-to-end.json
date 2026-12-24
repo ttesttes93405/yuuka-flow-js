@@ -1,0 +1,9 @@
+{
+  "flow": "valid/entry-to-end.json",
+  "choices": { "Start": ["next"] },
+  "expectedPath": [
+    { "from": null, "port": null, "to": "Start" },
+    { "from": "Start", "port": "next", "to": "End" }
+  ],
+  "expectedEnd": "End"
+}

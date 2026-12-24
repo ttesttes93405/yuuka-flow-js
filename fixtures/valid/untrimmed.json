@@ -1,7 +1,7 @@
 {
   "format": "yuuka-flow",
   "version": 1,
-  "name": " Padded Flow ",
+  "name": " Untrimmed Flow ",
   "entryNodeName": " a",
   "flowNodes": [
     { "name": " a", "outputPorts": { "go": "a" } },

@@ -1,0 +1,10 @@
+{
+  "format": "yuuka-flow",
+  "version": 1,
+  "name": "Loop",
+  "entryNodeName": "Home",
+  "flowNodes": [
+    { "name": "Home", "outputPorts": { "Open": "Detail", "Refresh": "Home" } },
+    { "name": "Detail", "outputPorts": { "Back": "Home", "Next": "Detail" } }
+  ]
+}

@@ -31,6 +31,15 @@ describe('parseFlow', () => {
     expect(Object.isFrozen(result.flow.flowNodes[0]!.outputPorts)).toBe(true)
   })
 
+  it('accepts deeply frozen input', () => {
+    const input = base()
+    input.flowNodes.forEach((n) => Object.freeze(Object.freeze(n).outputPorts))
+    Object.freeze(Object.freeze(input).flowNodes)
+    expect(parseFlow(input).ok).toBe(true)
+    const invalid = Object.freeze({ ...input, extra: true })
+    expect(parseFlow(invalid).ok).toBe(false)
+  })
+
   it('normalises field order', () => {
     const { flowNodes, entryNodeName, name, version, format } = base()
     const result = parseFlow({ flowNodes, entryNodeName, name, version, format })

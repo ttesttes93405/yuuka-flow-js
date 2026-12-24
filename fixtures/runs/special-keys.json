@@ -1,14 +1,14 @@
 {
   "flow": "valid/special-keys.json",
   "choices": {
-    "constructor": ["__proto__", "hasOwnProperty"],
+    "constructor": ["__proto__", "toString"],
     "toString": ["constructor"]
   },
   "expectedPath": [
     { "from": null, "port": null, "to": "constructor" },
     { "from": "constructor", "port": "__proto__", "to": "toString" },
     { "from": "toString", "port": "constructor", "to": "constructor" },
-    { "from": "constructor", "port": "hasOwnProperty", "to": "End" }
+    { "from": "constructor", "port": "toString", "to": "End" }
   ],
   "expectedEnd": "End"
 }

@@ -1,5 +1,5 @@
 {
-  "flow": "valid/whitespace-names.json",
+  "flow": "valid/untrimmed.json",
   "choices": { " a": ["go"], "a": ["go"] },
   "expectedPath": [
     { "from": null, "port": null, "to": " a" },
