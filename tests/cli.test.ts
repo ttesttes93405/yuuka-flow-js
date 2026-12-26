@@ -137,6 +137,37 @@ describe('yuuka-flow gen', () => {
     expect(await readFile(join(dir, 'dex.yuuka.ts'), 'utf8')).toBe(await readFile(join(flowsDir, 'dex.yuuka.ts'), 'utf8'))
   })
 
+  it.each([
+    ['a line feed', '\n', '\\u000a'],
+    ['a carriage return', '\r', '\\u000d'],
+    ['a line separator', '\u2028', '\\u2028'],
+    ['a paragraph separator', '\u2029', '\\u2029'],
+  ])('keeps the header on one line when the file name has %s', async (_, char, escaped) => {
+    const src = join(dir, `a${char}b.json`)
+    await copyFile(join(flowsDir, 'dex.yuuka.json'), src)
+    expect(await runCli(['gen', src], io)).toBe(0)
+    const ts = await readFile(join(dir, `a${char}b.ts`), 'utf8')
+    const expected = await readFile(join(flowsDir, 'dex.yuuka.ts'), 'utf8')
+    expect(ts).toBe(expected.replace('dex.yuuka.json', () => `a${escaped}b.json`))
+  })
+
+  it('rejects a file that is not UTF-8 instead of changing its names', async () => {
+    const src = join(dir, 'latin.json')
+    const text = await readFile(join(flowsDir, 'dex.yuuka.json'), 'utf8')
+    await writeFile(src, Buffer.from(text.replaceAll('"List"', '"caf\u00e9"'), 'latin1'))
+    expect(await runCli(['gen', src], io)).toBe(1)
+    expect(err).toEqual([expect.stringMatching(/latin\.json: .*utf-8/i)])
+    expect(existsSync(join(dir, 'latin.ts'))).toBe(false)
+  })
+
+  it('reports each issue on one line, also when the JSON error quotes several lines', async () => {
+    const src = join(dir, 'broken.json')
+    await writeFile(src, '{\n  "format": "yuuka-flow",\n  "x": oops\n}\n')
+    expect(await runCli(['gen', src], io)).toBe(1)
+    expect(err).toHaveLength(1)
+    expect(err[0]).toMatch(/^.*broken\.json: \(root\): Invalid JSON: .*$/)
+  })
+
   it.runIf(existsSync(join(import.meta.dirname, '..', 'dist', 'bin.js')))('built binary runs', () => {
     const bin = join(import.meta.dirname, '..', 'dist', 'bin.js')
     const files = ['dex', 'screen', 'special'].map((n) => join(flowsDir, `${n}.yuuka.json`))

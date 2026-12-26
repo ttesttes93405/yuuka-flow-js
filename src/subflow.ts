@@ -16,7 +16,7 @@ export function subflow<Child extends YuukaFlow, Ctx>(
     return execute(child, implementations as never, ctx, {
       signal: step.signal,
       flowPath: [...(parent?.flowPath ?? []), child.name],
-      emit: parent?.emit,
+      reporter: parent?.reporter,
     }) as Promise<TerminalOf<Child>>
   }
 }

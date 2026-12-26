@@ -51,7 +51,10 @@ export function waitFor<P extends string>(signal: AbortSignal, sources: Record<P
       try {
         const returned: unknown = sources[port](controller.signal, fire, fail)
         // An async function is a valid Source for TypeScript, so its rejection must not get lost.
-        if (returned instanceof Promise) returned.catch(fail)
+        // Not `instanceof Promise`: that misses promises from another realm (an iframe) and other thenables.
+        if (typeof (returned as PromiseLike<unknown> | undefined)?.then === 'function') {
+          Promise.resolve(returned).catch(fail)
+        }
       } catch (error) {
         fail(error)
       }

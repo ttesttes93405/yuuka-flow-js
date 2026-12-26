@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
 import { on, runFlow, waitFor, type Source, type YuukaFlow } from 'yuuka-flow'
 
@@ -143,6 +144,27 @@ describe('waitFor', () => {
       B: on(button, 'click'),
     })
     await expect(wait).rejects.toBe(error)
+    expect(button.listeners).toBe(0)
+  })
+
+  it('rejects when a source returns a promise of another realm that rejects', async () => {
+    const button = new Button()
+    const error = new Error('other realm')
+    const foreign: Promise<never> = runInNewContext('(error) => Promise.reject(error)')(error)
+    expect(foreign).not.toBeInstanceOf(Promise)
+    const wait = waitFor(new AbortController().signal, { A: () => foreign, B: on(button, 'click') })
+    setTimeout(() => button.click(), 20) // ends the wait if the rejection got lost
+    await expect(wait).rejects.toBe(error)
+    expect(button.listeners).toBe(0)
+  })
+
+  it('rejects when a guard aborts the signal, even if it then accepts the event', async () => {
+    const button = new Button()
+    const controller = new AbortController()
+    const reason = new Error('stop')
+    const wait = waitFor(controller.signal, { Go: on(button, 'click', () => (controller.abort(reason), true)) })
+    button.click()
+    await expect(wait).rejects.toBe(reason)
     expect(button.listeners).toBe(0)
   })
 

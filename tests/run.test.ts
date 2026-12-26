@@ -477,6 +477,69 @@ describe('runFlow', () => {
       expect((await run.catch((e) => e)).name).toBe('AbortError')
     })
 
+    it.each([
+      ['returns a port', () => 'Next' as const],
+      ['throws', () => { throw new Error('ignored') }],
+    ])('rejects with the reason when a node aborts the flow itself and then %s', async (_, end) => {
+      const controller = new AbortController()
+      const reason = new Error('stopped by the node')
+      const b = vi.fn(() => 'Next' as const)
+      const run = runFlow(linear, { A: () => (controller.abort(reason), end()), B: b, C: () => {} }, null, {
+        signal: controller.signal,
+      })
+      await expect(run).rejects.toBe(reason)
+      expect(b).not.toHaveBeenCalled()
+    })
+
+    it('rejects with the reason when the flow is aborted during the terminal node', async () => {
+      const controller = new AbortController()
+      const reason = new Error('stopped at the end')
+      const run = runFlow(linear, { A: () => 'Next', B: () => 'Next', C: () => controller.abort(reason) }, null, {
+        signal: controller.signal,
+      })
+      await expect(run).rejects.toBe(reason)
+    })
+
+    it.each([[null], [0], ['']])('keeps the falsy abort reason %j', async (reason) => {
+      const controller = new AbortController()
+      let nodeSignal: AbortSignal | undefined
+      const run = runFlow(
+        linear,
+        { A: (_, s) => ((nodeSignal = s.signal), new Promise<never>(() => {})), B: () => 'Next', C: () => {} },
+        null,
+        { signal: controller.signal },
+      )
+      controller.abort(reason)
+      await expect(run).rejects.toBe(reason)
+      expect(nodeSignal?.reason).toBe(reason)
+    })
+
+    it('leaves no listeners on options.signal, also when the flow pauses or fails', async () => {
+      const controller = new AbortController()
+      const { signal } = controller
+      let listeners = 0
+      const add = vi.spyOn(signal, 'addEventListener').mockImplementation(() => void listeners++)
+      const remove = vi.spyOn(signal, 'removeEventListener').mockImplementation(() => void listeners--)
+      const loop: YuukaFlow = { ...linear, flowNodes: [{ name: 'A', outputPorts: { Again: 'A' } }] }
+      let visits = 0
+      const error = new Error('enough')
+      const run = runFlow(
+        loop,
+        {
+          A: () => {
+            if (++visits > 1500) throw error
+            return 'Again'
+          },
+        },
+        null,
+        { signal },
+      )
+      await expect(run).rejects.toMatchObject({ cause: error })
+      expect(add.mock.calls.length).toBeGreaterThan(1500) // the nodes, and at least one pause
+      expect(remove).toHaveBeenCalled()
+      expect(listeners).toBe(0)
+    })
+
     it('stops before the next node when onTransition aborts', async () => {
       const controller = new AbortController()
       const reason = new Error('stopped in onTransition')

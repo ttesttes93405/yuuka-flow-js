@@ -82,6 +82,52 @@ describe('parseFlow', () => {
     }
   })
 
+  describe('JSON text details that other implementations must copy', () => {
+    const text = (from: string, to: string) => JSON.stringify(base()).replace(from, to)
+    const issues = (json: string) => {
+      const result = parseFlow(json)
+      return result.ok ? [] : result.issues.map((i) => `${i.code} ${i.path}`)
+    }
+
+    it('a repeated key keeps its first position and its last value', () => {
+      expect(issues(text('"Go":"B"', '"Go":"no","\\u0047o":"B"'))).toEqual([])
+      expect(issues(text('"Go":"B"', '"p":"A","q":"no","p":"no"'))).toEqual([
+        'missing-target-node flowNodes[0].outputPorts["p"]',
+        'missing-target-node flowNodes[0].outputPorts["q"]',
+      ])
+    })
+
+    it.each([
+      ['1.0', []],
+      ['10e-1', []],
+      ['1.5', ['unsupported-version version']],
+      ['1e999', ['unsupported-version version']],
+      ['01', ['invalid-json ']],
+    ])('version %s', (version, expected) => {
+      expect(issues(text('"version":1', `"version":${version}`))).toEqual(expected)
+    })
+
+    it.each([
+      ['\\u00a0', true],
+      ['\\u3000', true],
+      ['\\ufeff', true],
+      ['\\u0085', false],
+      ['\\u200b', false],
+    ])('a flow name of only %s is blank: %s', (name, blank) => {
+      expect(issues(text('"name":"F"', `"name":"${name}"`))).toEqual(blank ? ['invalid-flow-name name'] : [])
+    })
+
+    it.each([
+      ['\\"', '\\"'],
+      ['\\u0001\\n', '\\u0001\\n'],
+      ['\\u2028', '\u2028'],
+      ['\\ud83d', '\\ud83d'],
+      ['\\ud83d\\ude00', '😀'],
+    ])('the key %s in a path', (key, shown) => {
+      expect(issues(text('"version":1', `"version":1,"${key}":1`))).toEqual([`unknown-field ["${shown}"]`])
+    })
+  })
+
   describe('reports a wrong "format" or "version" whatever the value is', () => {
     const circular: Record<string, unknown> = {}
     circular.self = circular

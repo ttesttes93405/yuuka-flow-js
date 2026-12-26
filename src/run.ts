@@ -30,16 +30,45 @@ export interface RunOptions {
   readonly onTransition?: (transition: Transition) => void
 }
 
+/** Reports transitions to `onTransition`. One object is shared by a flow and all its subflows. */
+class TransitionReporter {
+  readonly #listener: ((t: Transition) => void) | undefined
+  #failure: { readonly error: unknown } | undefined
+
+  constructor(listener: ((t: Transition) => void) | undefined) {
+    this.#listener = listener
+  }
+
+  emit(transition: Transition) {
+    const listener = this.#listener
+    this.#failure = undefined
+    try {
+      listener?.(transition)
+    } catch (error) {
+      this.#failure = { error }
+      throw error
+    }
+  }
+
+  /** True when `error` was thrown by the listener, so it is not the fault of any node. */
+  threw(error: unknown): boolean {
+    return this.#failure !== undefined && this.#failure.error === error
+  }
+}
+
 /** Hidden per-step data, used by `subflow` to forward transitions. */
 interface StepInternal {
   readonly flowPath: readonly string[]
-  readonly emit: ((t: Transition) => void) | undefined
+  readonly reporter: TransitionReporter | undefined
 }
-const stepInternals = new WeakMap<StepInfo, StepInternal>()
+
+/** An enumerable symbol key, so that a copy like `{ ...step, signal }` still works with `subflow`. */
+const INTERNAL = Symbol('yuuka-flow step')
+type InternalStepInfo = StepInfo & { readonly [INTERNAL]?: StepInternal }
 
 /** @internal */
 export function getStepInternal(step: StepInfo): StepInternal | undefined {
-  return stepInternals.get(step)
+  return (step as InternalStepInfo)[INTERNAL]
 }
 
 type AnyImplementation = (ctx: unknown, step: StepInfo) => unknown
@@ -58,7 +87,7 @@ export async function runFlow<F extends YuukaFlow, Ctx>(
   const endNode = await execute(flow, implementations as unknown as ImplementationMap, context, {
     signal: options.signal,
     flowPath: [flow.name],
-    emit: options.onTransition,
+    reporter: new TransitionReporter(options.onTransition),
   })
   return { endNode } as FlowResult<F>
 }
@@ -87,15 +116,15 @@ export async function execute(
   flow: YuukaFlow,
   implementations: ImplementationMap,
   context: unknown,
-  opts: { signal: AbortSignal | undefined; flowPath: readonly string[]; emit: ((t: Transition) => void) | undefined },
+  opts: { signal: AbortSignal | undefined; flowPath: readonly string[]; reporter: TransitionReporter | undefined },
 ): Promise<string> {
-  const { signal, flowPath, emit } = opts
+  const { signal, flowPath, reporter } = opts
   signal?.throwIfAborted()
   checkImplementations(flow, implementations, flowPath)
 
   const nodes = new Map<string, FlowNode>(flow.flowNodes.map((n) => [n.name, n]))
   const where = (node: string) => `Flow ${flowPath.join(' > ')}, node ${JSON.stringify(node)}`
-  const internal: StepInternal = { flowPath, emit }
+  const internal: StepInternal = { flowPath, reporter }
 
   let from: string | null = null
   let port: string | null = null
@@ -107,7 +136,7 @@ export async function execute(
       const node = nodes.get(current)
       if (!node) throw new Error(`${where(current)}: node does not exist (was the flow validated with parseFlow?)`)
 
-      emit?.({ flowPath, from, port, to: current })
+      reporter?.emit({ flowPath, from, port, to: current })
       signal?.throwIfAborted()
 
       const result = await runNode(implementations[current]!, context, flow.name, current, signal, internal, where)
@@ -148,8 +177,7 @@ async function runNode(
   where: (node: string) => string,
 ): Promise<unknown> {
   const controller = new AbortController()
-  const step: StepInfo = { signal: controller.signal, flow: flowName, node: nodeName }
-  stepInternals.set(step, internal)
+  const step: InternalStepInfo = { signal: controller.signal, flow: flowName, node: nodeName, [INTERNAL]: internal }
 
   let onOuterAbort: (() => void) | undefined
   const stopped = new Promise<never>((_, reject) => {
@@ -166,6 +194,7 @@ async function runNode(
     return await Promise.race([(async () => impl(context, step))(), stopped])
   } catch (error) {
     if (outer?.aborted) throw outer.reason
+    if (internal.reporter?.threw(error)) throw error // from a subflow; the runtime never wraps these
     throw new FlowRuntimeError('node-failed', `${where(nodeName)}: implementation failed: ${describeError(error)}`, {
       flowPath: internal.flowPath,
       node: nodeName,
